@@ -30,6 +30,16 @@ puis cloud si nécessaire — via `BanditRouter`, pas un simple reverse-proxy.
 Documentation : [README racine](../../../../README.md) ·
 [Product Identity](../../../../specification/03-Project-State/Product-Identity-AISIA.md)
 
+
+Pages publiques : [passerelle IA](https://aisia.fr/passerelle-ia) ·
+[proxy LLM](https://aisia.fr/proxy-llm) ·
+[produit](https://aisia.fr/produit) ·
+[tarifs](https://aisia.fr/pricing) ·
+[API](https://aisia.fr/docs/api) ·
+[MCP](https://aisia.fr/mcp)
+
+AISIA n'a pas d'organisation sur Hugging Face. Le monolithe produit n'est pas un dépôt public.
+
 ```mermaid
 flowchart LR
   App[Application] --> AISIA[AISIA orchestration]
