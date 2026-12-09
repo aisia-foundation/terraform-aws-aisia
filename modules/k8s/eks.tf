@@ -81,7 +81,7 @@ module "eks" {
     }
   }
 
-  eks_managed_node_groups = {
+  eks_managed_node_groups = merge({
     aisia_workers = {
       name           = "${var.cluster_name}-workers"
       instance_types = [var.instance_flavor]
@@ -100,7 +100,7 @@ module "eks" {
 
       tags = local.common_tags
     }
-  }
+  }, local.gpu_node_groups)
 
   tags = local.common_tags
 }

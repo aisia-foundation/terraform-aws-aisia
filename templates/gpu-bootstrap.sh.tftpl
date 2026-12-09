@@ -1,0 +1,58 @@
+#!/bin/bash
+# AISIA v6.14.50 — amorçage d'un worker GPU Swarm (profil ${profile}).
+# Rendu par terraform-aws-aisia (templates/gpu-bootstrap.sh.tftpl).
+# Exécuté une seule fois au premier démarrage ; journal : /var/log/aisia-gpu-bootstrap.log.
+set -euo pipefail
+exec > >(tee -a /var/log/aisia-gpu-bootstrap.log) 2>&1
+export DEBIAN_FRONTEND=noninteractive
+
+# 1. Docker
+if ! command -v docker >/dev/null 2>&1; then
+  apt-get update -y
+  apt-get install -y docker.io
+fi
+apt-get install -y curl gpg python3
+systemctl enable --now docker
+%{ if admin_user != "" ~}
+usermod -aG docker ${admin_user} || true
+%{ endif ~}
+
+# 2. Pilote GPU
+${driver_step}
+
+# 3. NVIDIA Container Toolkit : runtime Docker par défaut, pour que les services Swarm
+#    voient les GPU (NVIDIA_VISIBLE_DEVICES=all).
+#    https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html
+if ! command -v nvidia-ctk >/dev/null 2>&1; then
+  curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | gpg --dearmor -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
+  curl -fsSL https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list \
+    | sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g' \
+    > /etc/apt/sources.list.d/nvidia-container-toolkit.list
+  apt-get update -y
+  apt-get install -y nvidia-container-toolkit
+fi
+nvidia-ctk runtime configure --runtime=docker --set-as-default
+
+# 4. Étiquettes moteur Docker (constraints Swarm `engine.labels.*`). Les étiquettes de
+#    nœud (`node.labels.*`) se posent depuis un manager : sortie `gpu_swarm_label_commands`.
+python3 - <<'PY'
+import json, os
+path = "/etc/docker/daemon.json"
+cfg = json.load(open(path)) if os.path.exists(path) else {}
+cfg["labels"] = [
+    "aisia.gpu=yes",
+    "aisia.gpu_class=${gpu_class}",
+    "aisia.gpu_count=${gpu_count}",
+    "aisia.gpu_vendor=nvidia",
+    "aisia.hardware_profile=${profile}",
+]
+json.dump(cfg, open(path, "w"), indent=2)
+PY
+systemctl restart docker
+
+# 5. Modèles : disque LOCAL au nœud (jamais NFS/NAS), répertoire lu par Ollama et vLLM.
+mkdir -p ${model_dir}
+chmod 0755 ${model_dir}
+
+# 6. Contrôle : doit lister les GPU, sinon l'échec est visible dans le journal.
+nvidia-smi -L

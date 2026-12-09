@@ -2,6 +2,26 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/) · Versioning : SemVer.
 
+## [Unreleased] — pools GPU pour modèles locaux (2026-12-04)
+
+Version proposée : **6.14.50** (mineure : variables et sorties rétro-compatibles ; versions modules couplées à AISIA). Publication par le train de release.
+
+### Added
+- Pools de nœuds GPU optionnels `gpu_pools` (désactivés par défaut) pour exécuter
+  localement les modèles à poids ouverts (Ollama, vLLM), de 1 à 8 GPU par nœud :
+  classes L4, A10G, L40S, A100 40/80 Go, H100, H200, MI300X selon l'offre réelle du
+  fournisseur (catalogue relu sur la documentation officielle le 2026-12-04, liens
+  dans les sorties).
+- Variable `primary_gpu_pool` ; sorties `aisia_hardware_profile`, `aisia_env`
+  (`AISIA_HARDWARE_PROFILE`, à passer en `extra_env` de la stack), `gpu_pools`,
+  `gpu_pricing_urls` (liens vers les pages de prix officielles, aucun montant) et
+  `gpu_model_store_path`.
+- Étiquettes de nœud cohérentes avec le placement Ollama/vLLM ; disque des modèles
+  local au nœud (jamais NFS).
+- Exemples `examples/gpu-small` et `examples/gpu-large`.
+- Variables `gpu_ami_ssm_parameter` et `gpu_ami_id` (AMI AWS Deep Learning GPU).
+- Sorties `gpu_worker_ips` et `gpu_swarm_label_commands` (substrat Swarm racine) ; `modules/k8s` : groupes gérés EKS `AL2023_x86_64_NVIDIA`.
+
 ## [Unreleased] — durcissement IaC (2026-10-23)
 
 Corrige les constats trivy HIGH/CRITICAL. Publication par le train de release.
@@ -255,7 +275,7 @@ Ce fichier garde son rôle d'origine. S'il décrit une campagne, un changelog ou
 
 ```mermaid
 flowchart LR
-  doc["Changelog — terraform-aws-aisia"] --> live["Runtime 6.14.1 PARTIAL"]
+  doc["Changelog — terraform-aws-aisia"] --> live["Runtime : voir LIVE_STATUS.json"]
   live --> ceremony["Cérémonie non close"]
-  ceremony --> last["Dernière all-green v6.13.10"]
+  ceremony --> last["Dernier all-green : voir LIVE_STATUS.json"]
 ```

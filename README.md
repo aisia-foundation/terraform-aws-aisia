@@ -8,7 +8,7 @@
 
 # terraform-aws-aisia
 
-> **Runtime mesuré le 8 décembre 2026** : `/health` **v6.14.49**. Registry public **6.14.49**, publié le 3 décembre 2026. Le code privé du monolithe est **v6.14.50** et n'est pas cette publication. Le tableau est un catalogue daté, pas un nombre de modèles utilisables — module registry — bootstrap AWS Swarm + substrat AISIA
+> **v6.14.49** · code **v6.14.50** (worktree candidat non tagué), registry/images LIVE encore **v6.14.49** — module registry — bootstrap AWS Swarm + substrat AISIA
 
 ## Cœur d'AISIA (identité produit)
 
@@ -22,10 +22,10 @@ puis cloud si nécessaire — via `BanditRouter`, pas un simple reverse-proxy.
 | vs proxy LLM | AISIA |
 |--------------|-------|
 | 1 provider fixe | **174** moteurs IA |
-| Catalogue modèles | **9568** modèles |
-| Modèles locaux dans ce catalogue daté | **44** / 167 catalogués |
+| Catalogue modèles | **31133** modèles |
+| Modèles locaux configurés (`enabled: true`) | **26** / 103 catalogués |
 | Stateless | Qdrant + audit AI Act + multi-tenant |
-| SaaS opaque | Déployable Swarm/K8s — runtime mesuré **v6.14.49** le 8 décembre 2026 |
+| SaaS opaque | Déployable Swarm/K8s — runtime **v6.14.49** · code **v6.14.50** |
 
 Documentation : [README racine](../../../../README.md) ·
 [Product Identity](../../../../specification/03-Project-State/Product-Identity-AISIA.md)
@@ -74,11 +74,11 @@ provider "aws" {
 
 module "aisia_aws_swarm" {
   source  = "aisia-foundation/aisia/aws"
-  version = "6.14.49"
+  version = "6.14.50"
 
   org_id      = "acme"
   service_key = "C1"
-  image_tag   = "v6.14.49"
+  image_tag   = "v6.14.50"
   tier        = "saas"
 
   region          = "eu-west-3"
@@ -106,7 +106,7 @@ docker swarm join --token <TOKEN> <manager_private_ip>:2377
 | `node_count` | Nombre de workers Swarm (le manager est en plus) | `number` | `1` | non |
 | `instance_flavor` | Type d'instance EC2 (manager + workers) | `string` | `"t3.large"` | non |
 | `image_registry` | Registry des images AISIA | `string` | `"registry.aisia.fr"` | non |
-| `image_tag` | Tag d'image AISIA à déployer | `string` | `"v6.14.49"` | non |
+| `image_tag` | Tag d'image AISIA à déployer | `string` | `"v6.14.50"` | non |
 | `domain` | Domaine custom (vide = *.aisia.fr) | `string` | `""` | non |
 | `tier` | Offre tarifaire (saas \| baas \| paas) | `string` | `"saas"` | non |
 | `gpu_enabled` | Signal GPU — utiliser un instance_flavor GPU (g5.xlarge, p3.2xlarge) | `bool` | `false` | non |
@@ -120,6 +120,10 @@ docker swarm join --token <TOKEN> <manager_private_ip>:2377
 | `ssh_public_key` | Clé publique SSH (OpenSSH). Vide = SSM uniquement | `string` | `""` | non |
 | `ssh_allowed_cidr` | CIDR SSH optionnel ; `null` désactive SSH | `string` | `null` | non |
 | `egress_cidr_blocks` | CIDR autorisés en sortie TCP 80/443 (le reste ne sort que vers le VPC) | `list(string)` | `["0.0.0.0/0"]` | non |
+| `gpu_pools` | Pools de nœuds GPU optionnels pour les modèles à poids ouverts (voir § GPU) ; vide = aucun GPU | `map(object)` | `{}` | non |
+| `primary_gpu_pool` | Pool dont le profil est exporté dans `AISIA_HARDWARE_PROFILE` (vide = premier par ordre alphabétique) | `string` | `""` | non |
+| `gpu_ami_ssm_parameter` | Paramètre SSM public de l'AMI AWS Deep Learning GPU (pilote NVIDIA préinstallé) | `string` | `"/aws/service/deeplearning/ami/x86_64/base-oss-nvidia-driver-ubuntu-22.04/latest/ami-id"` | non |
+| `gpu_ami_id` | AMI GPU imposée (épinglage reproductible) ; vide = résolue via SSM | `string` | `""` | non |
 
 ## Outputs
 
@@ -137,6 +141,79 @@ docker swarm join --token <TOKEN> <manager_private_ip>:2377
 | `swarm_join_command` | Gabarit de commande join | non |
 | `endpoints` | Endpoints HTTP/HTTPS/API sur le manager | non |
 | `next_steps` | Étapes post-apply (join workers + deploy stack) | non |
+| `aisia_hardware_profile` | Profil matériel du pool principal (ex. `h100-x8`), valeur de `AISIA_HARDWARE_PROFILE` | non |
+| `aisia_env` | Map d'environnement à passer en `extra_env` à la stack AISIA (`AISIA_HARDWARE_PROFILE`) | non |
+| `gpu_pools` | Pools GPU déclarés : profil, type d'instance, GPUs, VRAM, nœuds, liens doc et prix | non |
+| `gpu_pricing_urls` | Page de prix officielle du fournisseur par pool (aucun montant dans le module) | non |
+| `gpu_model_store_path` | Chemin des modèles sur les nœuds GPU (disque local, jamais NFS) | non |
+| `gpu_worker_ips` | IPs des workers GPU Swarm, par nœud | non |
+| `gpu_swarm_label_commands` | Commandes `docker node update --label-add …` à lancer sur un manager après le join | non |
+
+## GPU : modèles à poids ouverts en local (v6.14.50)
+
+Le module sait provisionner des pools de nœuds GPU **optionnels** pour exécuter localement les modèles à poids ouverts d'AISIA (Ollama, vLLM), des plus petits aux plus grands (multi-GPU). `gpu_pools = {}` (défaut) ne crée **aucune** ressource GPU. Substrats couverts : Swarm (racine) et `modules/k8s`. L'ancien couple `gpu_enabled` / `gpu_*` (pool unique) est conservé tel quel.
+
+Catalogue des types d'instance, relu sur la documentation officielle du fournisseur le 2026-12-04. Une combinaison absente est **refusée au plan** avec la liste des profils offerts : aucun type non vérifié n'est proposé.
+
+| GPU | GPUs par nœud | Profil AISIA | Type d'instance | Source |
+|-----|---------------|--------------|-----------------|--------|
+| NVIDIA L4 | 1 | `l4-x1` | `g6.xlarge` | [doc](https://aws.amazon.com/ec2/instance-types/g6/) |
+| NVIDIA L4 | 4 | `l4-x4` | `g6.12xlarge` | [doc](https://aws.amazon.com/ec2/instance-types/g6/) |
+| NVIDIA L4 | 8 | `l4-x8` | `g6.48xlarge` | [doc](https://aws.amazon.com/ec2/instance-types/g6/) |
+| NVIDIA A10G | 1 | `a10g-x1` | `g5.xlarge` | [doc](https://aws.amazon.com/ec2/instance-types/g5/) |
+| NVIDIA A10G | 4 | `a10g-x4` | `g5.12xlarge` | [doc](https://aws.amazon.com/ec2/instance-types/g5/) |
+| NVIDIA A10G | 8 | `a10g-x8` | `g5.48xlarge` | [doc](https://aws.amazon.com/ec2/instance-types/g5/) |
+| NVIDIA L40S | 1 | `l40s-x1` | `g6e.xlarge` | [doc](https://aws.amazon.com/ec2/instance-types/g6e/) |
+| NVIDIA L40S | 4 | `l40s-x4` | `g6e.12xlarge` | [doc](https://aws.amazon.com/ec2/instance-types/g6e/) |
+| NVIDIA L40S | 8 | `l40s-x8` | `g6e.48xlarge` | [doc](https://aws.amazon.com/ec2/instance-types/g6e/) |
+| NVIDIA A100 40 Go | 8 | `a100-40g-x8` | `p4d.24xlarge` | [doc](https://aws.amazon.com/ec2/instance-types/p4/) |
+| NVIDIA A100 80 Go | 8 | `a100-80g-x8` | `p4de.24xlarge` | [doc](https://aws.amazon.com/ec2/instance-types/p4/) |
+| NVIDIA H100 | 1 | `h100-x1` | `p5.4xlarge` | [doc](https://aws.amazon.com/ec2/instance-types/p5/) |
+| NVIDIA H100 | 8 | `h100-x8` | `p5.48xlarge` | [doc](https://aws.amazon.com/ec2/instance-types/p5/) |
+| NVIDIA H200 | 8 | `h200-x8` | `p5e.48xlarge` | [doc](https://aws.amazon.com/ec2/instance-types/p5/) |
+
+**Classes absentes chez ce fournisseur :** MI300X (AMD) : aucune offre EC2 retenue.
+
+### Variables
+
+| Variable | Rôle |
+|----------|------|
+| `gpu_pools` | Map `nom => { gpu_class, gpu_count, node_count, … }`. `gpu_class` : `l4`, `a10g`, `l40s`, `a100-40g`, `a100-80g`, `h100`, `h200`, `mi300x` ; `gpu_count` : 1, 2, 4 ou 8 ; `node_count` : nombre de nœuds ; `min_nodes` / `max_nodes` (K8s) : bornes de l'autoscaling, `min_nodes = 0` = mise à l'échelle à zéro ; `model_disk_gb` : disque local des modèles (défaut 500 Gio ; disque racine = 100 Gio d'OS + `model_disk_gb`) ; `spot` quand le fournisseur le permet. |
+| `primary_gpu_pool` | Pool dont le profil est exporté dans `AISIA_HARDWARE_PROFILE` (défaut : premier pool par ordre alphabétique). |
+
+Mise à l'échelle à zéro : Swarm : pas d'autoscaling d'instances (`node_count = 0` = pool sans nœud). EKS : `min_nodes = 0` borne le groupe géré ; la réduction effective à zéro exige Cluster Autoscaler ou Karpenter dans le cluster.
+
+### Pilotes, toolkit et runtime
+
+Swarm : AMI officielle AWS Deep Learning « Base OSS Nvidia Driver GPU » (Ubuntu 22.04, résolue par le paramètre SSM public `gpu_ami_ssm_parameter`), pilote NVIDIA préinstallé ; cloud-init ajoute NVIDIA Container Toolkit et le runtime Docker par défaut. EKS : AMI optimisée EKS `AL2023_x86_64_NVIDIA` (pilote et runtime fournis) ; le device plugin NVIDIA (ou GPU Operator) reste à installer dans le cluster.
+
+### Placement et profil matériel
+
+Le profil `<classe>-x<n>` (ex. `h100-x8`, `l4-x1`) est la valeur de **`AISIA_HARDWARE_PROFILE`**. La sortie `aisia_env` la fournit à la stack : `extra_env = module.<cluster>.aisia_env` sur `terraform-aisia-cluster` ou `terraform-aisia-swarm`.
+
+Étiquettes posées sur les nœuds GPU (à cibler dans les contraintes de placement des services Ollama et vLLM) :
+
+| Substrat | Étiquettes |
+|----------|------------|
+| Kubernetes | `aisia_pool=gpu`, `aisia_gpu=yes`, `aisia_gpu_class`, `aisia_gpu_count`, `aisia_gpu_vendor`, `aisia_hardware_profile`, `aisia_ollama_cloud=yes`, `aisia_vllm=yes` (clés avec soulignés) ; taint `nvidia.com/gpu=present:NoSchedule` (`amd.com/gpu` pour MI300X). |
+| Swarm | Étiquettes **moteur** posées par cloud-init (`engine.labels.aisia.*`) ; étiquettes **de nœud** (`node.labels.aisia.gpu`, `aisia.gpu_class`, `aisia.gpu_count`, `aisia.gpu_vendor`, `aisia.hardware_profile`, `aisia.ollama_cloud=yes`, `aisia.vllm=yes`) à poser depuis un manager avec les commandes de la sortie `gpu_swarm_label_commands` après le join. |
+
+### Stockage des modèles
+
+Les modèles vivent sur le **disque local du nœud** (`/var/lib/aisia/models`, sortie `gpu_model_store_path`), jamais sur NFS/NAS : les datastores et les poids actifs restent sur disque local, conformément à la règle de localité du projet.
+
+### Coût
+
+Aucun prix n'est stocké dans ce module (il dépend de la région, du contrat et du moment). La sortie `gpu_pricing_urls` renvoie, par pool, la page de prix officielle : https://aws.amazon.com/ec2/pricing/on-demand/
+
+### Exemples
+
+- `examples/gpu-small` : 1× L4 ;
+- `examples/gpu-large` : 8× H100.
+
+### Ce qu'un `validate` ne prouve pas
+
+Quota GPU du compte, disponibilité du type dans la région/zone, pilote réellement chargé (`nvidia-smi -L` sur le nœud) et placement effectif des services. Quotas d'instances à la demande « Running On-Demand G and VT » (G5/G6/G6e) et « P » (P4/P5) à demander par région ; capacité P5/P4de variable selon la région.
 
 ## Prérequis
 
@@ -206,7 +283,7 @@ Sous-module `modules/k8s` (EKS + Aurora) :
 | `node_count` | `number` | `1` | Nombre de workers Swarm (le manager est en plus). |
 | `instance_flavor` | `string` | `"t3.large"` | Type d'instance EC2 des nœuds Swarm (manager + workers). Ex : t3.large, m6i.xlarge. |
 | `image_registry` | `string` | `"registry.aisia.fr"` | Registry des images AISIA. |
-| `image_tag` | `string` | `"v6.14.49"` | Tag d'image AISIA à déployer (ex. v6.14.49). |
+| `image_tag` | `string` | `"v6.14.50"` | Tag d'image AISIA à déployer (ex. v6.14.50). |
 | `domain` | `string` | `""` | Domaine custom de l'org (vide = *.aisia.fr). |
 | `tier` | `string` | `"saas"` | Offre tarifaire AISIA (saas | baas | paas). |
 | `gpu_enabled` | `bool` | `false` | Signal GPU actif. Pour GPU sur Swarm, utiliser un instance_flavor GPU (ex. g5.xlarge, p3.2xlarge). |
@@ -220,6 +297,10 @@ Sous-module `modules/k8s` (EKS + Aurora) :
 | `ssh_public_key` | `string` | `""` | Clé publique SSH (contenu OpenSSH). Vide = pas de key pair (accès SSM uniquement). |
 | `ssh_allowed_cidr` | `string` | `null` | CIDR optionnel autorisé pour SSH. Null désactive l'exposition SSH et impose SSM/console. |
 | `egress_cidr_blocks` | `list(string)` | `["0.0.0.0/0"]` | CIDR autorisés en sortie TCP 80/443 (paquets, images, API). Le reste du trafic sortant est limité au VPC. Défaut Internet ; restreindre au CIDR d'un proxy ou d'un miroir pour durcir. |
+| `gpu_pools` | `map(object({` | `{}` | Pools de nœuds GPU optionnels pour exécuter localement les modèles à poids ouverts : map nom du pool vers définition (gpu_class, gpu_count, node_count, disque des modèles…). Vide = aucun GPU, aucun coût. Le profil <classe>-x<n> est exporté dans AISIA_HARDWARE_PROFILE. |
+| `primary_gpu_pool` | `string` | `""` | Pool dont le profil matériel est exporté dans AISIA_HARDWARE_PROFILE (sortie `aisia_env`). Vide = premier pool par ordre alphabétique. |
+| `gpu_ami_ssm_parameter` | `string` | `"/aws/service/deeplearning/ami/x86_64/base-os…` | Paramètre SSM public de l'AMI GPU AWS Deep Learning (Ubuntu 22.04, pilote NVIDIA préinstallé). Lu seulement si gpu_pools est non vide et gpu_ami_id vide. Source : https://docs.aws.amazon.com/dlami/latest/devguide/find-dlami-id.html |
+| `gpu_ami_id` | `string` | `""` | ID d'AMI GPU imposé (épinglage reproductible). Vide = résolu via gpu_ami_ssm_parameter. |
 
 ### Outputs (parité `outputs.tf`)
 
@@ -237,6 +318,13 @@ Sous-module `modules/k8s` (EKS + Aurora) :
 | `swarm_join_command` | Gabarit de commande join (le token réel est sur le manager). |
 | `endpoints` | Endpoints applicatifs exposés par le manager (Traefik HTTP/HTTPS). |
 | `next_steps` | Étapes post-apply : join workers + déploiement stack AISIA. |
+| `aisia_hardware_profile` | Profil matériel AISIA du pool principal (ex. h100-x8), vide sans pool GPU. Valeur de AISIA_HARDWARE_PROFILE. |
+| `aisia_env` | Variables d'environnement à passer à la stack AISIA (extra_env de terraform-aisia-cluster / terraform-aisia-swarm) : AISIA_HARDWARE_PROFILE. Vide sans pool GPU. |
+| `gpu_pools` | Pools GPU déclarés : profil, type d'instance fournisseur, GPUs par nœud, VRAM par GPU, nombre de nœuds et liens (documentation, prix officiel). |
+| `gpu_pricing_urls` | Page de prix officielle du fournisseur par pool GPU. Aucun prix n'est stocké dans ce module : le tarif dépend de la région, du contrat et du moment. |
+| `gpu_model_store_path` | Chemin des modèles sur les nœuds GPU (disque local, jamais NFS). |
+| `gpu_worker_ips` | IPs publiques des workers GPU Swarm, par nœud (pool-indice). |
+| `gpu_swarm_label_commands` | À exécuter sur un manager Swarm APRÈS le join de chaque worker GPU : pose les étiquettes de nœud (node.labels.*) qui pilotent le placement des services Ollama et vLLM d'AISIA. |
 <!-- END_TF_DOCS -->
 
 <!-- TF-MODULE-DOCS:09_publications -->
@@ -246,24 +334,24 @@ Sous-module `modules/k8s` (EKS + Aurora) :
 - **Référence API** : [api.aisia.fr/docs](https://api.aisia.fr/docs)
 - **Provider Terraform** : [aisia-foundation/aisia](https://registry.terraform.io/providers/aisia-foundation/aisia/latest/docs)
 - **Guide d'implémentation** : [getting-started](https://registry.terraform.io/providers/aisia-foundation/aisia/latest/docs/guides/getting-started)
-- **Version module / code** : **v6.14.49**
-- **PROD LIVE documentaire** : **v6.14.49** (runtime mesuré le 8 décembre 2026 ; le code privé du monolithe est v6.14.50 et n'est pas cette publication)
+- **Version module / code** : **v6.14.50**
+- **PROD LIVE documentaire** : **v6.14.49** (runtime cluster ; distinct du tag module)
 
 <!-- TF-REGISTRY-STATUS -->
 ## Statut publication registry (honnête)
 
-> Mesuré à la régénération docs · **version code TF** **v6.14.49** (`VERSION` modules + provider) · runtime mesuré **v6.14.49** le 8 décembre 2026.
+> Mesuré à la régénération docs · **version code TF** **v6.14.50** (`VERSION` modules + provider) · PROD LIVE documentaire **v6.14.49**.
 
 | Artefact | Repo | Public registry.terraform.io |
 |----------|------|------------------------------|
-| Provider `aisia-foundation/aisia` | `6.14.49` | **6.14.49** |
-| Module `terraform-aisia-cluster` (`cluster/aisia`) | `6.14.49` | **6.14.49** |
-| Module `terraform-aisia-swarm` (`swarm/aisia`) | `6.14.49` | **6.14.49** |
-| Module `terraform-aws-aisia` (`aisia/aws`) | `6.14.49` | **6.14.49** |
-| Module `terraform-azure-aisia` (`aisia/azure`) | `6.14.49` | **6.14.49** |
-| Module `terraform-google-aisia` (`aisia/google`) | `6.14.49` | **6.14.49** |
-| Module `terraform-ovh-aisia` (`aisia/ovh`) | `6.14.49` | **6.14.49** |
-| Module `terraform-scaleway-aisia` (`aisia/scaleway`) | `6.14.49` | **6.14.49** |
+| Provider `aisia-foundation/aisia` | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-aisia-cluster` (`cluster/aisia`) | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-aisia-swarm` (`swarm/aisia`) | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-aws-aisia` (`aisia/aws`) | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-azure-aisia` (`aisia/azure`) | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-google-aisia` (`aisia/google`) | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-ovh-aisia` (`aisia/ovh`) | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-scaleway-aisia` (`aisia/scaleway`) | `6.14.50` | **6.14.49** ❌ écart |
 
 HCP privé (`app.terraform.io/AISIA`) : modules + provider publiés via `scripts/ops/publish_terraform.sh --apply` (mesuré hors ce tableau). Le module Google public se vérifie sur l'API registry avant d'écrire une couverture. Une version publiée ne dit pas que le produit est complet.
 
