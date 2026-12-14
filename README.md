@@ -8,9 +8,11 @@
 
 # terraform-aws-aisia
 
-> **v6.14.49** · code **v6.14.50** (worktree candidat non tagué), registry/images LIVE encore **v6.14.49** — module registry — bootstrap AWS Swarm + substrat AISIA
+> **v6.14.50** · code **v6.14.51** (worktree candidat non tagué), registry/images LIVE encore **v6.14.50** — module registry — bootstrap AWS Swarm + substrat AISIA
 
 ## Cœur d'AISIA (identité produit)
+
+**AISIA** signifie **Artificial Intelligence Smart Integration Architecture**.
 
 AISIA est le **chef d'orchestre IA local-first** en **SaaS, BaaS et PaaS** : une requête entre, le meilleur modèle (local ou cloud) exécute, la réponse sort traçable et gouvernée. Déploiement Terraform sur AWS, Azure, Google Cloud, OVH ou Scaleway — ou instance opérée.
 
@@ -25,7 +27,7 @@ puis cloud si nécessaire — via `BanditRouter`, pas un simple reverse-proxy.
 | Catalogue modèles | **31133** modèles |
 | Modèles locaux configurés (`enabled: true`) | **26** / 103 catalogués |
 | Stateless | Qdrant + audit AI Act + multi-tenant |
-| SaaS opaque | Déployable Swarm/K8s — runtime **v6.14.49** · code **v6.14.50** |
+| SaaS opaque | Déployable Swarm/K8s — runtime **v6.14.50** · code **v6.14.51** |
 
 Documentation : [README racine](../../../../README.md) ·
 [Product Identity](../../../../specification/03-Project-State/Product-Identity-AISIA.md)
@@ -74,11 +76,11 @@ provider "aws" {
 
 module "aisia_aws_swarm" {
   source  = "aisia-foundation/aisia/aws"
-  version = "6.14.50"
+  version = "6.14.51"
 
   org_id      = "acme"
   service_key = "C1"
-  image_tag   = "v6.14.50"
+  image_tag   = "v6.14.51"
   tier        = "saas"
 
   region          = "eu-west-3"
@@ -106,7 +108,7 @@ docker swarm join --token <TOKEN> <manager_private_ip>:2377
 | `node_count` | Nombre de workers Swarm (le manager est en plus) | `number` | `1` | non |
 | `instance_flavor` | Type d'instance EC2 (manager + workers) | `string` | `"t3.large"` | non |
 | `image_registry` | Registry des images AISIA | `string` | `"registry.aisia.fr"` | non |
-| `image_tag` | Tag d'image AISIA à déployer | `string` | `"v6.14.50"` | non |
+| `image_tag` | Tag d'image AISIA à déployer | `string` | `"v6.14.51"` | non |
 | `domain` | Domaine custom (vide = *.aisia.fr) | `string` | `""` | non |
 | `tier` | Offre tarifaire (saas \| baas \| paas) | `string` | `"saas"` | non |
 | `gpu_enabled` | Signal GPU — utiliser un instance_flavor GPU (g5.xlarge, p3.2xlarge) | `bool` | `false` | non |
@@ -225,7 +227,7 @@ Quota GPU du compte, disponibilité du type dans la région/zone, pilote réelle
 ## Notes
 
 - Le **join des workers** nécessite le token publié par le manager sur `/tmp/worker-token`
-  après `docker swarm init`. Il n'est pas auto-joiné dans cette version (v1.0.0).
+  après `docker swarm init`. Il n'est pas auto-joiné dans cette version du module.
   Itération suivante : publication du token dans S3 SSE-KMS pour auto-join.
 - SSH est désactivé par défaut. Fournir un CIDR d'administration explicite ou utiliser SSM/console.
   **En production, restreindre à l'IP fixe admin.**
@@ -283,7 +285,7 @@ Sous-module `modules/k8s` (EKS + Aurora) :
 | `node_count` | `number` | `1` | Nombre de workers Swarm (le manager est en plus). |
 | `instance_flavor` | `string` | `"t3.large"` | Type d'instance EC2 des nœuds Swarm (manager + workers). Ex : t3.large, m6i.xlarge. |
 | `image_registry` | `string` | `"registry.aisia.fr"` | Registry des images AISIA. |
-| `image_tag` | `string` | `"v6.14.50"` | Tag d'image AISIA à déployer (ex. v6.14.50). |
+| `image_tag` | `string` | `"v6.14.51"` | Tag d'image AISIA à déployer (ex. v6.14.51). |
 | `domain` | `string` | `""` | Domaine custom de l'org (vide = *.aisia.fr). |
 | `tier` | `string` | `"saas"` | Offre tarifaire AISIA (saas | baas | paas). |
 | `gpu_enabled` | `bool` | `false` | Signal GPU actif. Pour GPU sur Swarm, utiliser un instance_flavor GPU (ex. g5.xlarge, p3.2xlarge). |
@@ -331,27 +333,27 @@ Sous-module `modules/k8s` (EKS + Aurora) :
 ## Documentation AISIA
 
 - **Documentation produit** : [aisia.fr/docs](https://aisia.fr/docs)
-- **Référence API** : [api.aisia.fr/docs](https://api.aisia.fr/docs)
+- **Référence API** : [aisia.fr/docs/api](https://aisia.fr/docs/api)
 - **Provider Terraform** : [aisia-foundation/aisia](https://registry.terraform.io/providers/aisia-foundation/aisia/latest/docs)
 - **Guide d'implémentation** : [getting-started](https://registry.terraform.io/providers/aisia-foundation/aisia/latest/docs/guides/getting-started)
-- **Version module / code** : **v6.14.50**
-- **PROD LIVE documentaire** : **v6.14.49** (runtime cluster ; distinct du tag module)
+- **Version module / code** : **v6.14.51**
+- **PROD LIVE documentaire** : **v6.14.50** (runtime cluster ; distinct du tag module)
 
 <!-- TF-REGISTRY-STATUS -->
 ## Statut publication registry (honnête)
 
-> Mesuré à la régénération docs · **version code TF** **v6.14.50** (`VERSION` modules + provider) · PROD LIVE documentaire **v6.14.49**.
+> Mesuré à la régénération docs · **version code TF** **v6.14.51** (`VERSION` modules + provider) · PROD LIVE documentaire **v6.14.50**.
 
 | Artefact | Repo | Public registry.terraform.io |
 |----------|------|------------------------------|
-| Provider `aisia-foundation/aisia` | `6.14.50` | **6.14.49** ❌ écart |
-| Module `terraform-aisia-cluster` (`cluster/aisia`) | `6.14.50` | **6.14.49** ❌ écart |
-| Module `terraform-aisia-swarm` (`swarm/aisia`) | `6.14.50` | **6.14.49** ❌ écart |
-| Module `terraform-aws-aisia` (`aisia/aws`) | `6.14.50` | **6.14.49** ❌ écart |
-| Module `terraform-azure-aisia` (`aisia/azure`) | `6.14.50` | **6.14.49** ❌ écart |
-| Module `terraform-google-aisia` (`aisia/google`) | `6.14.50` | **6.14.49** ❌ écart |
-| Module `terraform-ovh-aisia` (`aisia/ovh`) | `6.14.50` | **6.14.49** ❌ écart |
-| Module `terraform-scaleway-aisia` (`aisia/scaleway`) | `6.14.50` | **6.14.49** ❌ écart |
+| Provider `aisia-foundation/aisia` | `6.14.51` | **6.14.50** ❌ écart |
+| Module `terraform-aisia-cluster` (`cluster/aisia`) | `6.14.51` | **6.14.50** ❌ écart |
+| Module `terraform-aisia-swarm` (`swarm/aisia`) | `6.14.51` | **6.14.50** ❌ écart |
+| Module `terraform-aws-aisia` (`aisia/aws`) | `6.14.51` | **6.14.50** ❌ écart |
+| Module `terraform-azure-aisia` (`aisia/azure`) | `6.14.51` | **6.14.50** ❌ écart |
+| Module `terraform-google-aisia` (`aisia/google`) | `6.14.51` | **6.14.50** ❌ écart |
+| Module `terraform-ovh-aisia` (`aisia/ovh`) | `6.14.51` | **6.14.50** ❌ écart |
+| Module `terraform-scaleway-aisia` (`aisia/scaleway`) | `6.14.51` | **6.14.50** ❌ écart |
 
 HCP privé (`app.terraform.io/AISIA`) : modules + provider publiés via `scripts/ops/publish_terraform.sh --apply` (mesuré hors ce tableau). Le module Google public se vérifie sur l'API registry avant d'écrire une couverture. Une version publiée ne dit pas que le produit est complet.
 
