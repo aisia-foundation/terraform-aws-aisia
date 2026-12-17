@@ -40,6 +40,11 @@ variable "node_count" {
   description = "Nombre de workers Swarm (le manager est en plus)."
   type        = number
   default     = 1
+
+  validation {
+    condition     = var.node_count >= 0 && floor(var.node_count) == var.node_count
+    error_message = "node_count doit être un entier positif ou nul."
+  }
 }
 
 variable "instance_flavor" {
@@ -55,9 +60,9 @@ variable "image_registry" {
 }
 
 variable "image_tag" {
-  description = "Tag d'image AISIA à déployer (ex. v6.14.51)."
+  description = "Tag d'image AISIA à déployer (ex. v6.14.52)."
   type        = string
-  default     = "v6.14.51"
+  default     = "v6.14.52"
 }
 
 variable "domain" {
@@ -207,8 +212,8 @@ variable "gpu_pools" {
   }
 
   validation {
-    condition     = alltrue([for p in values(var.gpu_pools) : p.node_count >= 0 && p.model_disk_gb >= 100])
-    error_message = "gpu_pools[*] : node_count >= 0 et model_disk_gb >= 100."
+    condition     = alltrue([for p in values(var.gpu_pools) : p.node_count >= 0 && floor(p.node_count) == p.node_count && p.model_disk_gb >= 100 && floor(p.model_disk_gb) == p.model_disk_gb])
+    error_message = "gpu_pools[*] : node_count et model_disk_gb doivent être des entiers, respectivement >= 0 et >= 100."
   }
 }
 
