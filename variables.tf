@@ -60,9 +60,9 @@ variable "image_registry" {
 }
 
 variable "image_tag" {
-  description = "Tag d'image AISIA à déployer (ex. v6.14.52)."
+  description = "Tag d'image AISIA à déployer (ex. v6.14.53)."
   type        = string
-  default     = "v6.14.52"
+  default     = "v6.14.53"
 }
 
 variable "domain" {
