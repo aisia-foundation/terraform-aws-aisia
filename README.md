@@ -8,7 +8,7 @@
 
 # terraform-aws-aisia
 
-> **v6.14.53** — module registry — bootstrap AWS Swarm + substrat AISIA
+> **v6.14.54** — module registry — bootstrap AWS Swarm + substrat AISIA
 
 ## Cœur d'AISIA (identité produit)
 
@@ -75,11 +75,11 @@ provider "aws" {
 
 module "aisia_aws_swarm" {
   source  = "aisia-foundation/aisia/aws"
-  version = "6.14.53"
+  version = "6.14.54"
 
   org_id      = "acme"
   service_key = "C1"
-  image_tag   = "v6.14.53"
+  image_tag   = "v6.14.54"
   tier        = "saas"
 
   region          = "eu-west-3"
@@ -107,7 +107,7 @@ docker swarm join --token <TOKEN> <manager_private_ip>:2377
 | `node_count` | Nombre de workers Swarm (le manager est en plus) | `number` | `1` | non |
 | `instance_flavor` | Type d'instance EC2 (manager + workers) | `string` | `"t3.large"` | non |
 | `image_registry` | Registry des images AISIA | `string` | `"registry.aisia.fr"` | non |
-| `image_tag` | Tag d'image AISIA à déployer | `string` | `"v6.14.53"` | non |
+| `image_tag` | Tag d'image AISIA à déployer | `string` | `"v6.14.54"` | non |
 | `domain` | Domaine custom (vide = *.aisia.fr) | `string` | `""` | non |
 | `tier` | Offre tarifaire (saas \| baas \| paas) | `string` | `"saas"` | non |
 | `gpu_enabled` | Signal GPU — utiliser un instance_flavor GPU (g5.xlarge, p3.2xlarge) | `bool` | `false` | non |
@@ -284,7 +284,7 @@ Sous-module `modules/k8s` (EKS + Aurora) :
 | `node_count` | `number` | `1` | Nombre de workers Swarm (le manager est en plus). |
 | `instance_flavor` | `string` | `"t3.large"` | Type d'instance EC2 des nœuds Swarm (manager + workers). Ex : t3.large, m6i.xlarge. |
 | `image_registry` | `string` | `"registry.aisia.fr"` | Registry des images AISIA. |
-| `image_tag` | `string` | `"v6.14.53"` | Tag d'image AISIA à déployer (ex. v6.14.53). |
+| `image_tag` | `string` | `"v6.14.54"` | Tag d'image AISIA à déployer (ex. v6.14.54). |
 | `domain` | `string` | `""` | Domaine custom de l'org (vide = *.aisia.fr). |
 | `tier` | `string` | `"saas"` | Offre tarifaire AISIA (saas | baas | paas). |
 | `gpu_enabled` | `bool` | `false` | Signal GPU actif. Pour GPU sur Swarm, utiliser un instance_flavor GPU (ex. g5.xlarge, p3.2xlarge). |
@@ -335,12 +335,12 @@ Sous-module `modules/k8s` (EKS + Aurora) :
 - **Référence API** : [aisia.fr/docs/api](https://aisia.fr/docs/api)
 - **Provider Terraform** : [aisia-foundation/aisia](https://registry.terraform.io/providers/aisia-foundation/aisia/latest/docs)
 - **Guide d'implémentation** : [getting-started](https://registry.terraform.io/providers/aisia-foundation/aisia/latest/docs/guides/getting-started)
-- **Version du module** : **v6.14.53**
+- **Version du module** : **v6.14.54**
 
 <!-- TF-REGISTRY-STATUS -->
 ## Version et registre public
 
-Cette page documente la version **v6.14.53**, commune au provider et aux modules. La page du registre indique la dernière version publiée.
+Cette page documente la version **v6.14.54**, commune au provider et aux modules. La page du registre indique la dernière version publiée.
 
 | Artefact | Registre public |
 |----------|-----------------|
